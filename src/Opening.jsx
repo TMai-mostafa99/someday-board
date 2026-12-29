@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { changePassword, signIn, signUp } from './api.js'
+import { signIn, signUp } from './api.js'
 import { stickerById } from './stickers.js'
 
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -79,7 +79,6 @@ const troubles = {
   name: ['name', 'Use a name of 1 to 30 letters.'],
   taken: ['name', 'Someone already has that name. Try adding an initial.'],
   password: ['password', 'Use 8 to 72 characters, and nothing too easy to guess.'],
-  same: ['password', 'Pick a password that’s different from the temporary one.'],
   friends: ['friends', 'Hmm. A real friend would know this. Go ask Mai and try again.'],
   wrong: ['password', 'That name and password don’t match.'],
   slow: ['form', 'Too many tries. Take a break and come back in an hour.'],
@@ -147,27 +146,6 @@ function SignIn({ go, onEnter }) {
       <p className="power" role="status">{forgot && 'Message Mai. She has the power.'}</p>
       <button type="button" className="link" onClick={() => go('ask')}>Back</button>
     </form>
-  )
-}
-
-// Shown after Mai hands out a temporary password.
-export function NewPassword({ me, onDone, onLeave }) {
-  const { errors, busy, submit } = useForm((f) => ({
-    ...(f.password.length < 8 && { password: 'Use at least 8 characters.' }),
-    ...(f.password !== f.again && { again: 'These two don’t match.' }),
-  }), (f) => changePassword(f.password), onDone)
-  return (
-    <main className="opening">
-      <Scatter />
-      <form className="card" onSubmit={submit} noValidate>
-        <h1>Pick a new password, {me.name}</h1>
-        <Field label="New password" name="password" type="password" autoComplete="new-password" autoFocus error={errors.password} />
-        <Field label="Type it again" name="again" type="password" autoComplete="new-password" error={errors.again} />
-        <FormError>{errors.form}</FormError>
-        <button className="primary wide">{busy ? 'Saving…' : 'Save and open my board'}</button>
-        <button type="button" className="link" onClick={onLeave}>Sign out</button>
-      </form>
-    </main>
   )
 }
 

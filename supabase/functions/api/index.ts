@@ -64,20 +64,13 @@ async function signup(body: Body, req: Request) {
   return reply({ ok: true })
 }
 
-const words = 'apple berry cloud daisy ember fern grape honey island jelly kite lemon maple nectar ocean peach quartz river sunny tulip umbra velvet willow yarrow zebra amber breeze coral dune echo frost glow'.split(' ')
-
-function temporaryPassword() {
-  const n = [...crypto.getRandomValues(new Uint32Array(6))]
-  return n.slice(0, 5).map((x) => words[x % words.length]).join('-') + '-' + (100 + (n[5] % 900))
-}
-
 // Everything here is for Mai only.
 async function admin(body: Body, userId: string) {
   const me = check(await db.from('profiles').select('is_admin').eq('id', userId).maybeSingle())
   if (!me?.is_admin) return reply({ error: 'forbidden' }, 403)
 
   if (body.action === 'friends') {
-    const columns = 'id, name, is_admin, must_change_password, stickers_made, created_at'
+    const columns = 'id, name, is_admin, stickers_made, created_at'
     return reply({ friends: check(await db.from('profiles').select(columns).order('created_at')) })
   }
 
@@ -87,10 +80,12 @@ async function admin(body: Body, userId: string) {
   if (friend.is_admin) return reply({ error: 'admin' }, 400)
 
   if (body.action === 'reset') {
-    const password = temporaryPassword()
-    check(await db.from('profiles').update({ must_change_password: true }).eq('id', id))
-    check(await db.auth.admin.updateUserById(id, { password }))
-    return reply({ password })
+    const password = String(body.password ?? '')
+    if (password.length < 8 || password.length > 72) return reply({ error: 'password' }, 400)
+    const { error } = await db.auth.admin.updateUserById(id, { password })
+    if (error?.code === 'weak_password') return reply({ error: 'password' }, 400)
+    if (error) throw error
+    return reply({ ok: true })
   }
 
   // remove: pictures first, then the account, which takes the profile and board with it.

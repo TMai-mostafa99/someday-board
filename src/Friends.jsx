@@ -3,7 +3,7 @@ import { ask } from './api.js'
 
 export default function Friends({ onBack }) {
   const [friends, setFriends] = useState(null)
-  const [reset, setReset] = useState(null) // { id, password }
+  const [done, setDone] = useState(null) // whose password was just changed
   const [sure, setSure] = useState(null) // { id, what }
   const [busy, setBusy] = useState(false)
   const [trouble, setTrouble] = useState('')
@@ -13,21 +13,25 @@ export default function Friends({ onBack }) {
     setTrouble('')
     try {
       await work()
-    } catch {
-      setTrouble('That didn’t work. Check your internet and try again.')
+    } catch (e) {
+      setTrouble(e.code === 'password' ? 'Use 8 to 72 characters, and nothing too easy to guess.' : 'That didn’t work. Check your internet and try again.')
     }
     setBusy(false)
   }
   const refresh = async () => setFriends((await ask('friends')).friends)
   useEffect(() => { run(refresh) }, [])
 
-  const confirmed = (f) =>
+  const choose = (id, what) => { setTrouble(''); setDone(null); setSure({ id, what }) }
+  const confirmed = (e, f) => {
+    e.preventDefault()
+    const password = new FormData(e.currentTarget).get('password')
     run(async () => {
-      if (sure.what === 'reset') setReset({ id: f.id, password: (await ask('reset', { id: f.id })).password })
-      else await ask('remove', { id: f.id })
+      await ask(sure.what, { id: f.id, password })
+      if (sure.what === 'reset') setDone(f.id)
       setSure(null)
       await refresh()
     })
+  }
 
   return (
     <main className="friends">
@@ -45,29 +49,29 @@ export default function Friends({ onBack }) {
               <span>
                 {f.is_admin ? 'That’s you' : `Joined ${new Date(f.created_at).toLocaleDateString()}`}
                 {` · ${f.stickers_made} ${f.stickers_made === 1 ? 'sticker' : 'stickers'} made with Claude`}
-                {f.must_change_password && ' · waiting for a new password'}
               </span>
             </div>
             {!f.is_admin && sure?.id !== f.id && (
               <div className="does">
-                <button disabled={busy} onClick={() => { setReset(null); setSure({ id: f.id, what: 'reset' }) }}>Reset password</button>
-                <button className="link" disabled={busy} onClick={() => { setReset(null); setSure({ id: f.id, what: 'remove' }) }}>Remove</button>
+                <button disabled={busy} onClick={() => choose(f.id, 'reset')}>Set new password</button>
+                <button className="link" disabled={busy} onClick={() => choose(f.id, 'remove')}>Remove</button>
               </div>
             )}
             {sure?.id === f.id && (
-              <div className="sure">
-                <p>{sure.what === 'reset' ? `${f.name}’s current password will stop working.` : `This deletes ${f.name}’s account, board and pictures for good.`}</p>
-                <button className="primary" disabled={busy} onClick={() => confirmed(f)}>{busy ? 'Working…' : sure.what === 'reset' ? 'Reset password' : `Remove ${f.name}`}</button>
-                <button disabled={busy} onClick={() => setSure(null)}>Cancel</button>
-              </div>
+              <form className="sure" onSubmit={(e) => confirmed(e, f)}>
+                {sure.what === 'reset' ? (
+                  <label className="field">
+                    <span>New password for {f.name}</span>
+                    <input name="password" type="text" required minLength={8} maxLength={72} autoComplete="off" autoFocus />
+                  </label>
+                ) : (
+                  <p>This deletes {f.name}’s account, board and pictures for good.</p>
+                )}
+                <button className="primary" disabled={busy}>{busy ? 'Working…' : sure.what === 'reset' ? 'Save password' : `Remove ${f.name}`}</button>
+                <button type="button" disabled={busy} onClick={() => setSure(null)}>Cancel</button>
+              </form>
             )}
-            {reset?.id === f.id && (
-              <div className="temporary" role="status">
-                <p>Send {f.name} this temporary password. It’s only shown once.</p>
-                <code>{reset.password}</code>
-                <button onClick={() => navigator.clipboard.writeText(reset.password).catch(() => {})}>Copy</button>
-              </div>
-            )}
+            {done === f.id && <p className="changed" role="status">Done. {f.name} can sign in with the new password now.</p>}
           </li>
         ))}
       </ul>

@@ -40,18 +40,11 @@ export async function signUp(name, password, friends) {
 
 export const signOut = () => supabase.auth.signOut({ scope: 'local' })
 
-export async function changePassword(password) {
-  const { error } = await supabase.auth.updateUser({ password })
-  if (error) throw new Refused(error.code === 'same_password' ? 'same' : error.code === 'weak_password' ? 'password' : 'offline')
-  const { error: failed } = await supabase.rpc('password_changed')
-  if (failed) throw new Refused('offline')
-}
-
 // The signed-in friend, or null. An account Mai removed counts as signed out.
 export async function whoAmI() {
   const { data: { session } } = await supabase.auth.getSession()
   if (!session) return null
-  const { data, error } = await supabase.from('profiles').select('id, name, is_admin, must_change_password').eq('id', session.user.id).maybeSingle()
+  const { data, error } = await supabase.from('profiles').select('id, name, is_admin').eq('id', session.user.id).maybeSingle()
   if (error) throw new Refused('offline')
   if (!data) await signOut()
   return data
