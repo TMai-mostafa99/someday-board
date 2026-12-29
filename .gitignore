@@ -1,0 +1,19 @@
+# Secrets: never commit these
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+supabase/.env*
+supabase/functions/.env*
+!supabase/functions/.env.example
+
+# Generated
+node_modules/
+dist/
+.vite/
+supabase/.temp/
+supabase/.branches/
+*.log
+.DS_Store
+Thumbs.db
