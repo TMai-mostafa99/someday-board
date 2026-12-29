@@ -112,3 +112,34 @@ button.wide { width: 100%; }
 .edge label:not(.swatch) { display: flex; align-items: center; gap: 12px; }
 .edge input[type=range] { flex: 1; accent-color: var(--berry); }
 .confetti { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
+
+/* Accounts */
+.trouble { color: #a32d2d; }
+.trouble:empty { display: none; }
+.save { color: var(--soft); font-size: 14px; margin-right: 6px; }
+.save.stuck { color: #a32d2d; font-weight: 600; }
+.friends { max-width: 780px; margin: 0 auto; padding: 40px 24px; display: grid; gap: 20px; }
+.friends header { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; }
+.friends h1 { font-size: 42px; }
+.friends ul { list-style: none; margin: 0; padding: 0; }
+.friends li { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 18px 0; border-top: 1px solid var(--line); }
+.who { flex: 1 1 260px; display: grid; }
+.who strong { font-size: 19px; }
+.who span { color: var(--soft); font-size: 14px; }
+.does, .sure, .temporary { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.sure, .temporary { flex-basis: 100%; padding: 14px 16px; border-radius: 12px; background: var(--blush); color: var(--plum); }
+.sure p, .temporary p { flex: 1 1 240px; }
+.temporary code { font-size: 18px; font-weight: 600; user-select: all; }
+
+/* Narrow windows: the board on top, pictures underneath */
+@media (max-width: 820px) {
+  .app { grid-template: auto minmax(0, 1fr) minmax(0, 40dvh) / minmax(0, 1fr); }
+  .bar { padding: 8px 12px; gap: 6px; }
+  .bar h1 { font-size: 21px; }
+  .bar button { padding-inline: 11px; font-size: 14px; }
+  .area { padding: 10px; grid-row: 2; }
+  .panel { grid-row: 3; border-right: 0; border-top: 1px solid var(--line); }
+  .panel nav { justify-content: start; gap: 18px; }
+  .grid { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
+  .textbar { flex-wrap: wrap; justify-content: center; bottom: 8px; width: calc(100% - 16px); }
+}

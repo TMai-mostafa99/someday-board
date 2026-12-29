@@ -1,0 +1,5 @@
+project_id = "someday-board"
+
+# The function checks callers itself: sign-up by the friends password, everything else by the signed-in user.
+[functions.api]
+verify_jwt = false

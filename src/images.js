@@ -51,5 +51,6 @@ export async function readUpload(file) {
   const c = canvas(bitmap.width * k, bitmap.height * k)
   c.getContext('2d').drawImage(bitmap, 0, 0, c.width, c.height)
   bitmap.close()
-  return { src: c.toDataURL('image/webp', 0.86), name: file.name.replace(/\.[^.]+$/, ''), ratio: c.width / c.height }
+  const blob = await new Promise((ok) => c.toBlob(ok, 'image/webp', 0.86))
+  return { blob, name: file.name.replace(/\.[^.]+$/, '').slice(0, 60) }
 }

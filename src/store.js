@@ -1,30 +1,56 @@
-import { useReducer } from 'react'
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 
-// Temporary home for the board until Supabase is connected: this browser's own storage.
-const open = () =>
-  new Promise((ok, no) => {
-    const r = indexedDB.open('someday-board', 1)
-    r.onupgradeneeded = () => r.result.createObjectStore('kv')
-    r.onsuccess = () => ok(r.result)
-    r.onerror = () => no(r.error)
-  })
+// Saves a moment after each change, one request at a time, and keeps retrying if the internet drops.
+export function useAutosave(value, save, uploading) {
+  const [status, setStatus] = useState('saved') // saved, saving or stuck
+  const latest = useRef(value)
+  const stored = useRef(null)
+  const running = useRef(null)
+  latest.current = value
 
-async function run(mode, action) {
-  const db = await open()
-  try {
-    return await new Promise((ok, no) => {
-      const tx = db.transaction('kv', mode)
-      const req = action(tx.objectStore('kv'))
-      tx.oncomplete = () => ok(req.result)
-      tx.onabort = tx.onerror = () => no(tx.error)
-    })
-  } finally {
-    db.close()
-  }
+  const flush = useCallback(() => {
+    running.current ??= (async () => {
+      await null // lets running.current be set before this can finish
+      try {
+        while (stored.current !== latest.current) {
+          const now = latest.current
+          await save(now)
+          stored.current = now
+        }
+        setStatus('saved')
+        return true
+      } catch {
+        setStatus('stuck')
+        return false
+      } finally {
+        running.current = null
+      }
+    })()
+    return running.current
+  }, [save])
+
+  useEffect(() => {
+    if (stored.current === value) return
+    setStatus((s) => (s === 'stuck' ? s : 'saving'))
+    const t = setTimeout(flush, 700)
+    return () => clearTimeout(t)
+  }, [value, flush])
+
+  useEffect(() => {
+    if (status !== 'stuck') return
+    const t = setInterval(flush, 5000)
+    return () => clearInterval(t)
+  }, [status, flush])
+
+  useEffect(() => {
+    if (status === 'saved' && !uploading) return
+    const warn = (e) => e.preventDefault()
+    addEventListener('beforeunload', warn)
+    return () => removeEventListener('beforeunload', warn)
+  }, [status, uploading])
+
+  return { status, flush }
 }
-
-export const loadBoard = () => run('readonly', (s) => s.get('board'))
-export const saveBoard = (board) => run('readwrite', (s) => s.put(board, 'board'))
 
 // Items with undo. Edits that share a key (typing, sliding) collapse into one undo step.
 function reducer(state, a) {

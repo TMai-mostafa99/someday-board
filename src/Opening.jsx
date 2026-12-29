@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { changePassword, signIn, signUp } from './api.js'
 import { stickerById } from './stickers.js'
 
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -74,59 +75,99 @@ function Field({ label, hint, error, ...input }) {
   )
 }
 
-const PreviewNote = () => (
-  <p className="note">Test version: accounts aren’t connected yet, so please don’t type a real password.</p>
-)
+const troubles = {
+  name: ['name', 'Use a name of 1 to 30 letters.'],
+  taken: ['name', 'Someone already has that name. Try adding an initial.'],
+  password: ['password', 'Use 8 to 72 characters, and nothing too easy to guess.'],
+  same: ['password', 'Pick a password that’s different from the temporary one.'],
+  friends: ['friends', 'Hmm. A real friend would know this. Go ask Mai and try again.'],
+  wrong: ['password', 'That name and password don’t match.'],
+  slow: ['form', 'Too many tries. Take a break and come back in an hour.'],
+}
+
+// Runs a form: checks the fields, waits for the server, and puts each problem next to its field.
+function useForm(validate, send, done) {
+  const [errors, setErrors] = useState({})
+  const [busy, setBusy] = useState(false)
+  const submit = async (e) => {
+    e.preventDefault()
+    if (busy) return
+    const f = Object.fromEntries(new FormData(e.currentTarget))
+    const found = validate(f)
+    setErrors(found)
+    if (Object.keys(found).length) return
+    setBusy(true)
+    try {
+      await send(f)
+      await done()
+    } catch (err) {
+      const [field, text] = troubles[err.code] ?? ['form', 'Something went wrong. Check your internet and try again.']
+      setErrors({ [field]: text })
+      setBusy(false)
+    }
+  }
+  return { errors, busy, submit }
+}
+
+const FormError = ({ children }) => <p className="trouble" role="alert">{children}</p>
 
 function SignUp({ go, onEnter }) {
-  const [errors, setErrors] = useState({})
-  const submit = (e) => {
-    e.preventDefault()
-    const f = Object.fromEntries(new FormData(e.currentTarget))
-    const next = {}
-    if (!f.name.trim()) next.name = 'What should we call you?'
-    if (f.password.length < 8) next.password = 'Use at least 8 characters.'
-    // The real check happens on the server once Supabase is connected.
-    if (!f.friends) next.friends = 'Hmm. A real friend would know this. Go ask Mai and try again.'
-    setErrors(next)
-    if (!Object.keys(next).length) onEnter(f.name.trim())
-  }
+  const { errors, busy, submit } = useForm((f) => ({
+    ...(!f.name.trim() && { name: 'What should we call you?' }),
+    ...(f.password.length < 8 && { password: 'Use at least 8 characters.' }),
+    ...(!f.friends && { friends: 'You’ll need this one. Mai has it.' }),
+  }), (f) => signUp(f.name, f.password, f.friends), onEnter)
   return (
     <form className="card" onSubmit={submit} noValidate>
       <h1>I knew it. Let’s make your board.</h1>
       <Field label="Your name" name="name" maxLength={30} autoComplete="username" autoFocus error={errors.name} />
       <Field label="Create a password" name="password" type="password" autoComplete="new-password" error={errors.password} />
       <Field label="The secret friends password" hint="(ask Mai)" name="friends" type="password" autoComplete="off" error={errors.friends} />
-      <button className="primary wide">Let me in</button>
-      <PreviewNote />
+      <FormError>{errors.form}</FormError>
+      <button className="primary wide">{busy ? 'Checking…' : 'Let me in'}</button>
       <button type="button" className="link" onClick={() => go('ask')}>Back</button>
     </form>
   )
 }
 
 function SignIn({ go, onEnter }) {
-  const [errors, setErrors] = useState({})
   const [forgot, setForgot] = useState(false)
-  const submit = (e) => {
-    e.preventDefault()
-    const f = Object.fromEntries(new FormData(e.currentTarget))
-    const next = {}
-    if (!f.name.trim()) next.name = 'Type the name you signed up with.'
-    if (!f.password) next.password = 'Type your password.'
-    setErrors(next)
-    if (!Object.keys(next).length) onEnter(f.name.trim())
-  }
+  const { errors, busy, submit } = useForm((f) => ({
+    ...(!f.name.trim() && { name: 'Type the name you signed up with.' }),
+    ...(!f.password && { password: 'Type your password.' }),
+  }), (f) => signIn(f.name, f.password), onEnter)
   return (
     <form className="card" onSubmit={submit} noValidate>
       <h1>Welcome back</h1>
       <Field label="Your name" name="name" maxLength={30} autoComplete="username" autoFocus error={errors.name} />
       <Field label="Password" name="password" type="password" autoComplete="current-password" error={errors.password} />
-      <button className="primary wide">Sign in</button>
+      <FormError>{errors.form}</FormError>
+      <button className="primary wide">{busy ? 'Signing in…' : 'Sign in'}</button>
       <button type="button" className="link" onClick={() => setForgot(true)}>Forgot password?</button>
       <p className="power" role="status">{forgot && 'Message Mai. She has the power.'}</p>
-      <PreviewNote />
       <button type="button" className="link" onClick={() => go('ask')}>Back</button>
     </form>
+  )
+}
+
+// Shown after Mai hands out a temporary password.
+export function NewPassword({ me, onDone, onLeave }) {
+  const { errors, busy, submit } = useForm((f) => ({
+    ...(f.password.length < 8 && { password: 'Use at least 8 characters.' }),
+    ...(f.password !== f.again && { again: 'These two don’t match.' }),
+  }), (f) => changePassword(f.password), onDone)
+  return (
+    <main className="opening">
+      <Scatter />
+      <form className="card" onSubmit={submit} noValidate>
+        <h1>Pick a new password, {me.name}</h1>
+        <Field label="New password" name="password" type="password" autoComplete="new-password" autoFocus error={errors.password} />
+        <Field label="Type it again" name="again" type="password" autoComplete="new-password" error={errors.again} />
+        <FormError>{errors.form}</FormError>
+        <button className="primary wide">{busy ? 'Saving…' : 'Save and open my board'}</button>
+        <button type="button" className="link" onClick={onLeave}>Sign out</button>
+      </form>
+    </main>
   )
 }
 

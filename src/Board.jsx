@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Konva from 'konva'
 import { Layer, Rect, Stage, Transformer } from 'react-konva'
 import { ImageItem, TextItem } from './Items.jsx'
@@ -6,7 +6,8 @@ import GoalDialog, { Swatches } from './GoalDialog.jsx'
 import Panel from './Panel.jsx'
 import { confetti } from './confetti.js'
 import { loadImage, readUpload } from './images.js'
-import { saveBoard, useItems } from './store.js'
+import { saveBoard, uploadPicture } from './api.js'
+import { useAutosave, useItems } from './store.js'
 
 Konva.dragDistance = 5 // a small wobble still counts as a click
 
@@ -21,14 +22,15 @@ export const starterItems = (name) => {
   return [{ id: uid(), type: 'text', text: `${name}’s ${year}`, x: 70, y: 50, rotation: 0, size: 76, color: '#4b1528' }]
 }
 
-export default function Board({ name, saved, onLeave }) {
-  const { items, change, patch, undo, redo, canUndo, canRedo } = useItems(saved?.items ?? starterItems(name))
+export default function Board({ me, saved, onLeave, onAdmin }) {
+  const { items, change, patch, undo, redo, canUndo, canRedo } = useItems(saved?.items ?? starterItems(me.name))
   const [uploads, setUploads] = useState(saved?.uploads ?? [])
   const [selected, setSelected] = useState(null)
   const [open, setOpen] = useState(null)
   const [editing, setEditing] = useState(null)
   const [fresh, setFresh] = useState(null)
   const [message, setMessage] = useState('')
+  const [uploading, setUploading] = useState(0)
   const [scale, setScale] = useState(0)
   const area = useRef(null)
   const paper = useRef(null)
@@ -47,12 +49,11 @@ export default function Board({ name, saved, onLeave }) {
     return () => ro.disconnect()
   }, [])
 
-  useEffect(() => {
-    const t = setTimeout(() => {
-      saveBoard({ items, uploads }).catch(() => setMessage('This browser couldn’t save your board. Download a picture to keep it.'))
-    }, 300)
-    return () => clearTimeout(t)
-  }, [items, uploads])
+  const board = useMemo(() => ({ items, uploads }), [items, uploads])
+  const { status, flush } = useAutosave(board, useCallback((b) => saveBoard(me.id, b), [me.id]), uploading > 0)
+  const leave = async (go) => {
+    if (((await flush()) && !uploading) || confirm('Your last changes aren’t saved yet. Leave anyway?')) go()
+  }
 
   // Images appear a moment after they load, so keep looking for the node until it exists.
   useEffect(() => {
@@ -94,6 +95,7 @@ export default function Board({ name, saved, onLeave }) {
     const jitter = () => (Math.random() - 0.5) * 160
     const item = {
       id: uid(), type: 'image', src: pic.src, name: pic.name, shape: pic.shape,
+      ...(pic.path ? { path: pic.path } : { sticker: pic.id }),
       x: at?.x ?? W / 2 + jitter(), y: at?.y ?? H / 2 + jitter(), w, h: w / ratio,
       rotation: Math.round((Math.random() - 0.5) * 10), color: '#ffffff', border: 10, title: '', note: '', done: false,
     }
@@ -103,14 +105,25 @@ export default function Board({ name, saved, onLeave }) {
 
   const upload = async (files, at) => {
     setMessage('')
+    files = [...files]
+    setUploading((n) => n + files.length)
     for (const file of files) {
+      let read
       try {
-        const pic = { ...(await readUpload(file)), id: uid(), shape: 'photo' }
+        read = await readUpload(file)
+      } catch {
+        setMessage(`“${file.name}” couldn’t be opened. Try a JPG, PNG or WebP picture.`)
+        setUploading((n) => n - 1)
+        continue
+      }
+      try {
+        const pic = { ...(await uploadPicture(me.id, read.blob)), id: uid(), name: read.name, shape: 'photo' }
         setUploads((u) => [pic, ...u])
         if (at) await place(pic, at)
       } catch {
-        setMessage(`“${file.name}” couldn’t be opened. Try a JPG, PNG or WebP picture.`)
+        setMessage(`“${file.name}” couldn’t be uploaded. Check your internet and try again.`)
       }
+      setUploading((n) => n - 1)
     }
   }
 
@@ -166,11 +179,13 @@ export default function Board({ name, saved, onLeave }) {
       <header className="bar">
         <h1>Someday Board</h1>
         <span className="count" role="status">{goals.length > 0 && `${achieved} of ${goals.length} achieved`}</span>
+        <span className={`save ${status}`} role="status">{uploading > 0 ? 'Uploading…' : { saved: 'Saved', saving: 'Saving…', stuck: 'Not saved, retrying…' }[status]}</span>
         <button onClick={undo} disabled={!canUndo}>Undo</button>
         <button onClick={redo} disabled={!canRedo}>Redo</button>
         <button onClick={addText}>Add text</button>
         <button className="primary" onClick={download}>Download</button>
-        <button className="link" onClick={onLeave}>Leave</button>
+        {me.is_admin && <button onClick={() => leave(onAdmin)}>Friends</button>}
+        <button className="link" onClick={() => leave(onLeave)}>Sign out</button>
       </header>
       <Panel uploads={uploads} onUpload={upload} onAdd={place} onForget={(id) => setUploads((u) => u.filter((p) => p.id !== id))} />
       <main className="area" onDragOver={(e) => e.preventDefault()} onDrop={onDrop}>
