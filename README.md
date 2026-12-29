@@ -39,3 +39,8 @@ Everything private lives in Supabase:
 - `FRIENDS_PASSWORD`, `UNSPLASH_KEY`, `CLOUDFLARE_ACCOUNT` and `CLOUDFLARE_KEY` are set in Edge Function secrets.
 
 To make someone an admin, set `is_admin` to true on their row in `profiles`.
+
+## Publishing
+
+Every push to `main` builds the game and updates GitHub Pages (`.github/workflows/publish.yml`).
+The two public Supabase values are stored as repository variables with the same names as in `.env.example`.
