@@ -48,7 +48,7 @@ export default function Friends({ onBack }) {
               <strong>{f.name}</strong>
               <span>
                 {f.is_admin ? 'That’s you' : `Joined ${new Date(f.created_at).toLocaleDateString()}`}
-                {` · ${f.stickers_made} ${f.stickers_made === 1 ? 'sticker' : 'stickers'} made with Claude`}
+                {` · ${f.stickers_made} ${f.stickers_made === 1 ? 'sticker' : 'stickers'} made`}
               </span>
             </div>
             {!f.is_admin && sure?.id !== f.id && (

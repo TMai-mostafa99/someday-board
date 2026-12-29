@@ -50,3 +50,5 @@ Done goals get a gold "Achieved" stamp, confetti and a counter.
 - Names are unique, and accounts do not use email.
 - The board is landscape. Computer first, phones later.
 - "Someday Board" is a working name.
+
+**Changed later:** photo search uses Unsplash, and the Create tab uses the free FLUX model on Cloudflare instead of Claude. When the daily allowance runs out it says: We’re out of glitter for today. Try again tomorrow.

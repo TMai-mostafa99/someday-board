@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { cutOut } from './images.js'
 import { ask, fromUnsplash, photographer, unsplashHome } from './api.js'
 import { stickerById, stickers } from './stickers.js'
 
@@ -78,11 +79,93 @@ function Photos({ found, onAdd }) {
   )
 }
 
-export default function Panel({ uploads, onUpload, onAdd, onForget }) {
+const wishes = ['a cozy beach house', 'a golden retriever puppy', 'a stack of books and a coffee', 'a red vintage car', 'a tiny plane over a globe', 'a yoga mat and a plant', 'a graduation cap', 'a strawberry cake']
+const makerTroubles = {
+  nokey: 'Sticker making isn’t set up yet. Mai needs to add the Cloudflare key.',
+  badkey: 'Cloudflare didn’t accept the key. Mai needs to check it.',
+  empty: 'We’re out of glitter for today. Try again tomorrow.',
+  busy: 'The sticker maker is busy right now. Try again in a minute.',
+  refused: 'That one can’t be drawn. Try a different idea.',
+  again: 'That drawing didn’t work out. Try again.',
+  save: 'Your stickers were drawn but couldn’t be saved. Check your internet.',
+}
+
+// Lives above the tabs so drawing carries on while you look at something else.
+function useMaker(onMade) {
+  const [state, setState] = useState({ turns: [], wish: '', busy: false, trouble: '' })
+  const set = (more) => setState((s) => ({ ...s, ...more }))
+  const make = async () => {
+    const wish = state.wish.trim()
+    if (!wish || state.busy) return
+    set({ busy: true, trouble: '' })
+    try {
+      const { images } = await ask('create', { wish })
+      const made = await Promise.all(images.map(async (image) => {
+        const blob = await cutOut('data:image/jpeg;base64,' + image).catch(() => null)
+        return blob && onMade({ name: wish.slice(0, 60), blob }).catch(() => 'unsaved')
+      }))
+      const ids = made.filter((p) => p?.id).map((p) => p.id)
+      const trouble = made.includes('unsaved') ? makerTroubles.save : ids.length ? '' : makerTroubles.again
+      setState((s) => ({ ...s, busy: false, trouble, turns: ids.length ? [...s.turns, { wish, ids }] : s.turns }))
+    } catch (e) {
+      set({ busy: false, trouble: makerTroubles[e.code] ?? 'That didn’t work. Check your internet and try again.' })
+    }
+  }
+  return { ...state, setWish: (wish) => set({ wish }), make }
+}
+
+function Mine({ pics, onAdd, onForget }) {
+  return (
+    <div className="grid">
+      {pics.map((p) => (
+        <div key={p.id} className="mine">
+          <Thumb source="upload" pic={p} shape={p.shape ?? 'photo'} onAdd={onAdd} />
+          <button className="link" onClick={() => onForget(p.id)} aria-label={`Remove ${p.name} from ${p.shape === 'sticker' ? 'your stickers' : 'uploads'}`}>Remove</button>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function Create({ maker, stickers: mine, onAdd, onForget }) {
+  const { turns, wish, busy, trouble, setWish, make } = maker
+  const box = useRef(null)
+  const recent = new Set(turns.flatMap((t) => t.ids))
+  const older = mine.filter((s) => !recent.has(s.id))
+  const surprise = () => {
+    const others = wishes.filter((w) => w !== wish)
+    setWish(others[Math.floor(Math.random() * others.length)])
+    box.current.focus()
+  }
+  return (
+    <>
+      <p>Describe one thing and get two stickers to choose from.</p>
+      <form className="make" onSubmit={(e) => { e.preventDefault(); make() }}>
+        <textarea ref={box} aria-label="What should your sticker show?" placeholder="a cozy beach house" rows={3} maxLength={300} disabled={busy} value={wish}
+          onChange={(e) => setWish(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); make() } }} />
+        <button className="primary wide" disabled={busy || !wish.trim()}>{busy ? 'Drawing…' : 'Create stickers'}</button>
+        <button type="button" className="link" disabled={busy} onClick={surprise}>Give me an idea</button>
+      </form>
+      <p role="status">{trouble || (busy ? 'Drawing your stickers…' : '')}</p>
+      {turns.toReversed().map((t) => (
+        <div key={t.ids[0]} className="turn">
+          <p className="wish">{t.wish}</p>
+          <Mine pics={mine.filter((s) => t.ids.includes(s.id))} onAdd={onAdd} onForget={onForget} />
+        </div>
+      ))}
+      {older.length > 0 && <><h3>Your stickers</h3><Mine pics={older} onAdd={onAdd} onForget={onForget} /></>}
+    </>
+  )
+}
+
+export default function Panel({ uploads, onUpload, onAdd, onForget, onMade }) {
   const [tab, setTab] = useState('Stickers')
   const [theme, setTheme] = useState('all')
   const file = useRef(null)
   const found = usePhotos()
+  const maker = useMaker(onMade)
+  const pictures = uploads.filter((u) => u.shape !== 'sticker')
   return (
     <aside className="panel" aria-label="Pictures">
       <nav>
@@ -102,19 +185,12 @@ export default function Panel({ uploads, onUpload, onAdd, onForget }) {
         <>
           <button className="primary wide" onClick={() => file.current.click()}>Upload pictures</button>
           <input ref={file} type="file" accept="image/*" multiple hidden onChange={(e) => { onUpload([...e.target.files]); e.target.value = '' }} />
-          {uploads.length === 0 && <p>Your pictures will wait here. You can also drop them straight onto the board.</p>}
-          <div className="grid">
-            {uploads.map((u) => (
-              <div key={u.id} className="mine">
-                <Thumb source="upload" pic={u} shape="photo" onAdd={onAdd} />
-                <button className="link" onClick={() => onForget(u.id)} aria-label={`Remove ${u.name} from uploads`}>Remove</button>
-              </div>
-            ))}
-          </div>
+          {pictures.length === 0 && <p>Your pictures will wait here. You can also drop them straight onto the board.</p>}
+          <Mine pics={pictures} onAdd={onAdd} onForget={onForget} />
         </>
       )}
       {tab === 'Photos' && <Photos found={found} onAdd={onAdd} />}
-      {tab === 'Create' && <p><strong>Sticker making is coming.</strong> You’ll describe a sticker here and Claude will draw it.</p>}
+      {tab === 'Create' && <Create maker={maker} stickers={uploads.filter((u) => u.shape === 'sticker')} onAdd={onAdd} onForget={onForget} />}
     </aside>
   )
 }
@@ -123,5 +199,5 @@ export default function Panel({ uploads, onUpload, onAdd, onForget }) {
 Panel.find = ({ source, id, photo, name }, uploads) => {
   if (source === 'sticker') return { ...stickerById[id], shape: 'sticker' }
   if (source === 'photo') return { photo, name, src: fromUnsplash(photo), shape: 'photo' }
-  return { ...uploads.find((u) => u.id === id), shape: 'photo' }
+  return { shape: 'photo', ...uploads.find((u) => u.id === id) }
 }

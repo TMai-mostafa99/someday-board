@@ -142,6 +142,46 @@ async function photoUsed(body: Body) {
   return reply({ ok: res.ok })
 }
 
+// Draws two versions of a wish with FLUX on Cloudflare, so there is a spare when one comes out odd.
+async function create(body: Body, userId: string) {
+  const wish = String(body.wish ?? '').replace(/\s+/g, ' ').trim().slice(0, 300)
+  if (!wish) return reply({ error: 'wish' }, 400)
+  const account = env('CLOUDFLARE_ACCOUNT').trim()
+  const key = env('CLOUDFLARE_KEY').trim()
+  if (!account || !key) return reply({ error: 'nokey' }, 503)
+
+  const url = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(account)}/ai/run/@cf/black-forest-labs/flux-1-schnell`
+  const prompt = (view: string) => `cute sticker of ${wish}, ${view}, bright cheerful colors, fully colored flat vector illustration, bold simple shapes, clean outline, single centered subject, isolated on a plain solid white background, no shadow`
+  const draw = async (view: string) => {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt: prompt(view), steps: 4 }),
+      signal: AbortSignal.timeout(60_000),
+    })
+    const data = await res.json().catch(() => null)
+    const image = data?.result?.image
+    if (res.ok && typeof image === 'string' && image) return { image }
+    const code = data?.errors?.[0]?.code
+    console.error('Cloudflare answered', res.status, code, data?.errors?.[0]?.message)
+    if (code === 3036) return { error: 'empty' }
+    if (res.status === 429 || res.status === 408) return { error: 'busy' }
+    if ([401, 403, 404].includes(res.status)) return { error: 'badkey' }
+    if (code === 3030 || /nsfw|flagged/i.test(data?.errors?.[0]?.message ?? '')) return { error: 'refused' }
+    return { error: 'again' }
+  }
+  const tries = await Promise.all([draw('front view'), draw('three-quarter view')].map((d) => d.catch((e) => {
+    console.error('Cloudflare', e instanceof Error ? e.message : e)
+    return { error: 'again' }
+  })))
+  const images = tries.flatMap((t) => ('image' in t ? [t.image] : []))
+  if (!images.length) return reply(tries[0], 503)
+
+  const { stickers_made } = check(await db.from('profiles').select('stickers_made').eq('id', userId).single())!
+  check(await db.from('profiles').update({ stickers_made: stickers_made + images.length }).eq('id', userId))
+  return reply({ images })
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
   if (req.method !== 'POST') return reply({ error: 'method' }, 405)
@@ -154,6 +194,7 @@ Deno.serve(async (req) => {
     if (!data?.user) return reply({ error: 'signin' }, 401)
     if (body.action === 'photos') return await photos(body)
     if (body.action === 'photo-used') return await photoUsed(body)
+    if (body.action === 'create') return await create(body, data.user.id)
     if (['friends', 'reset', 'remove'].includes(String(body.action))) return await admin(body, data.user.id)
     return reply({ error: 'action' }, 400)
   } catch (e) {

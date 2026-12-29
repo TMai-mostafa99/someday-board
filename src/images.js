@@ -55,3 +55,57 @@ export async function readUpload(file) {
   const blob = await new Promise((ok) => c.toBlob(ok, 'image/webp', 0.86))
   return { blob, name: file.name.replace(/\.[^.]+$/, '').slice(0, 60) }
 }
+
+// Clears the plain background around a drawing, working inwards from the edges, and trims what is left.
+// White parts inside the drawing stay, because the outline keeps them apart from the background.
+export async function cutOut(src) {
+  const img = new Image()
+  img.src = src
+  await img.decode()
+  const k = Math.min(1, 700 / Math.max(img.width, img.height))
+  const full = canvas(img.width * k, img.height * k)
+  const { width: w, height: h } = full
+  const f = full.getContext('2d', { willReadFrequently: true })
+  f.drawImage(img, 0, 0, w, h)
+  const pixels = f.getImageData(0, 0, w, h)
+  const { data } = pixels
+
+  const edge = []
+  for (let x = 0; x < w; x++) edge.push(x, (h - 1) * w + x)
+  for (let y = 0; y < h; y++) edge.push(y * w, y * w + w - 1)
+  const back = [0, 1, 2].map((c) => edge.map((p) => data[p * 4 + c]).sort((a, b) => a - b)[edge.length >> 1])
+  const away = (p) => Math.max(...back.map((v, c) => Math.abs(data[p * 4 + c] - v)))
+
+  const seen = new Uint8Array(w * h)
+  const queue = []
+  const visit = (p) => {
+    if (seen[p]) return
+    seen[p] = 1
+    const d = away(p)
+    if (d < 30) queue.push(p)
+    else data[p * 4 + 3] = Math.min(255, d * 3) // softens the rim
+  }
+  edge.forEach(visit)
+  while (queue.length) {
+    const p = queue.pop()
+    data[p * 4 + 3] = 0
+    if (p % w) visit(p - 1)
+    if (p % w < w - 1) visit(p + 1)
+    if (p >= w) visit(p - w)
+    if (p < w * (h - 1)) visit(p + w)
+  }
+  f.putImageData(pixels, 0, 0)
+
+  let [left, top, right, bottom] = [w, h, -1, -1]
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (data[(y * w + x) * 4 + 3] < 8) continue
+      left = Math.min(left, x); right = Math.max(right, x)
+      top = Math.min(top, y); bottom = Math.max(bottom, y)
+    }
+  }
+  if (right - left < 40 || bottom - top < 40) throw new Error('empty drawing')
+  const out = canvas(right - left + 1, bottom - top + 1)
+  out.getContext('2d').drawImage(full, -left, -top)
+  return new Promise((ok) => out.toBlob(ok, 'image/webp', 0.92))
+}

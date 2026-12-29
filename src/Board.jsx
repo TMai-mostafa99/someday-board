@@ -131,6 +131,18 @@ export default function Board({ me, saved, onLeave, onAdmin }) {
     }
   }
 
+  // Stickers cost credit, so each one is kept straight away.
+  const keepSticker = async ({ name, blob }) => {
+    setUploading((n) => n + 1)
+    try {
+      const pic = { ...(await uploadPicture(me.id, blob)), id: uid(), name, shape: 'sticker' }
+      setUploads((u) => [pic, ...u])
+      return pic
+    } finally {
+      setUploading((n) => n - 1)
+    }
+  }
+
   const onDrop = (e) => {
     e.preventDefault()
     const box = paper.current.getBoundingClientRect()
@@ -191,7 +203,7 @@ export default function Board({ me, saved, onLeave, onAdmin }) {
         {me.is_admin && <button onClick={() => leave(onAdmin)}>Friends</button>}
         <button className="link" onClick={() => leave(onLeave)}>Sign out</button>
       </header>
-      <Panel uploads={uploads} onUpload={upload} onAdd={place} onForget={(id) => setUploads((u) => u.filter((p) => p.id !== id))} />
+      <Panel onMade={keepSticker} uploads={uploads} onUpload={upload} onAdd={place} onForget={(id) => setUploads((u) => u.filter((p) => p.id !== id))} />
       <main className="area" onDragOver={(e) => e.preventDefault()} onDrop={onDrop}>
         <div className="fit" ref={area}>
           {scale > 0 && (
