@@ -67,3 +67,48 @@ button.wide { width: 100%; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Board */
+.app { height: 100dvh; display: grid; grid-template: auto minmax(0, 1fr) / 264px minmax(0, 1fr); background: #fff; }
+.bar { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 18px; border-bottom: 1px solid var(--line); }
+.bar h1 { font-size: 25px; margin-right: auto; }
+.count { color: var(--berry-dark); margin-right: 8px; font-variant-numeric: tabular-nums; }
+.panel { overflow-y: auto; padding: 14px; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 14px; }
+.panel nav { display: flex; justify-content: space-between; border-bottom: 1px solid var(--line); }
+.panel nav button { border: 0; border-radius: 0; padding: 0 3px; font-size: 14px; color: var(--soft); border-bottom: 3px solid transparent; }
+.panel nav button[aria-pressed=true] { color: var(--berry-dark); border-color: var(--berry); font-weight: 600; }
+.themes { display: flex; flex-wrap: wrap; gap: 6px; }
+.themes button { min-height: 32px; padding: 2px 11px; font-size: 14px; border-color: var(--line); color: var(--ink); }
+.themes button[aria-pressed=true] { background: var(--blush); border-color: var(--berry); color: var(--berry-dark); }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.thumb { width: 100%; aspect-ratio: 1; padding: 12px; border: 0; background: var(--paper); cursor: grab; }
+.thumb img { max-width: 100%; max-height: 100%; }
+.mine { display: grid; justify-items: center; }
+.mine .link { font-size: 13px; }
+.area { position: relative; min-width: 0; padding: 22px; background: #ebe6de; }
+.fit { width: 100%; height: 100%; display: grid; place-items: center; }
+.paper { position: relative; box-shadow: 0 3px 18px rgb(75 21 40 / .16); }
+.empty { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; font: 28px var(--display); color: var(--soft); }
+.write { position: absolute; margin: 0; padding: 0; border: 0; background: none; font-family: var(--display); line-height: 1.2; resize: none; overflow: hidden; white-space: pre; transform-origin: 0 0; outline: 2px dashed var(--berry); outline-offset: 6px; }
+.textbar { position: absolute; left: 50%; bottom: 30px; translate: -50%; display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: #fff; border-radius: 14px; box-shadow: 0 6px 24px rgb(75 21 40 / .22); white-space: nowrap; }
+.message { position: absolute; left: 50%; top: 12px; translate: -50%; background: var(--plum); color: #fff; padding: 10px 16px; border-radius: 10px; }
+.message:empty { display: none; }
+.swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.swatch { width: 28px; height: 28px; min-height: 0; padding: 0; border-radius: 50%; border: 1px solid #878787; }
+.swatch[aria-pressed=true] { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--berry); }
+.custom { position: relative; overflow: hidden; background: conic-gradient(#d4537e, #fac775, #5dcaa5, #85b7eb, #afa9ec, #d4537e); cursor: pointer; }
+.custom input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.custom:focus-within { outline: 3px solid var(--berry); outline-offset: 2px; }
+.goal { width: min(440px, calc(100vw - 32px)); max-height: calc(100dvh - 24px); border: 0; border-radius: 18px; padding: 0; color: inherit; box-shadow: 0 24px 70px rgb(75 21 40 / .35); }
+.goal::backdrop { background: rgb(75 21 40 / .35); }
+.goal form { padding: 20px 24px; display: grid; gap: 12px; }
+.goal header, .goal footer { display: flex; justify-content: space-between; align-items: center; }
+.goal h2 { font-size: 27px; }
+.goal .field input, .goal .field textarea { resize: vertical; }
+.shot { background: #ebe6de; border-radius: 12px; height: 168px; display: grid; place-items: center; }
+.shot img { max-width: 300px; max-height: 142px; }
+.shot .cut { filter: drop-shadow(3px 0 0 var(--c)) drop-shadow(-3px 0 0 var(--c)) drop-shadow(0 3px 0 var(--c)) drop-shadow(0 -3px 0 var(--c)); }
+.edge { display: grid; gap: 8px; font-weight: 500; }
+.edge label:not(.swatch) { display: flex; align-items: center; gap: 12px; }
+.edge input[type=range] { flex: 1; accent-color: var(--berry); }
+.confetti { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
