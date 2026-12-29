@@ -8,14 +8,14 @@ Drag pictures and stickers onto your board, turn them into goals, and stamp them
 
 1. Opening screens and the board (runs locally)
 2. Accounts, saving and uploads with Supabase
-3. Photo search with Pexels
+3. Photo search with Unsplash
 4. Create stickers with Claude
 5. Cut-out stickers
 6. Publish to GitHub Pages
 
 ## Secrets
 
-The Claude key, Pexels key and friends password are stored only in Supabase secrets.
+The Claude key, Unsplash key and friends password are stored only in Supabase secrets.
 They must never be added to this repo or to any `VITE_` variable, because those end up in the public site.
 
 ## Run it on your computer
@@ -36,6 +36,6 @@ Everything private lives in Supabase:
 - `supabase/migrations` holds the tables and the rules about who can see what. Run it in the SQL Editor of a new project.
 - `supabase/functions/api` is the private function for sign-up and the friends page. Deploy it as `api`.
 - **Allow new users to sign up** must stay off, so the friends password is the only way in.
-- `FRIENDS_PASSWORD` is set in Edge Function secrets.
+- `FRIENDS_PASSWORD` and `UNSPLASH_KEY` are set in Edge Function secrets.
 
 To make someone an admin, set `is_admin` to true on their row in `profiles`.

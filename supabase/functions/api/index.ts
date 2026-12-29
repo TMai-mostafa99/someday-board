@@ -98,6 +98,50 @@ async function admin(body: Body, userId: string) {
   return reply({ ok: true })
 }
 
+// Repeated searches are remembered for a while, because all friends share one hourly Unsplash limit.
+const searches = new Map<string, { at: number; result: unknown }>()
+const unsplash = (url: string | URL, key: string) =>
+  fetch(url, { headers: { Authorization: 'Client-ID ' + key, 'Accept-Version': 'v1' } })
+
+async function photos(body: Body) {
+  const query = String(body.query ?? '').trim().toLowerCase().slice(0, 80)
+  const page = Math.min(20, Math.max(1, Math.floor(Number(body.page)) || 1))
+  if (!query) return reply({ error: 'query' }, 400)
+  const key = env('UNSPLASH_KEY').trim()
+  if (!key) return reply({ error: 'nokey' }, 503)
+
+  const id = page + ' ' + query
+  const known = searches.get(id)
+  if (known && Date.now() - known.at < 6 * 3600_000) return reply(known.result)
+
+  const search = new URLSearchParams({ query, page: String(page), per_page: '24', content_filter: 'high' })
+  const res = await unsplash('https://api.unsplash.com/search/photos?' + search, key)
+  if (res.status === 429 || (res.status === 403 && res.headers.get('x-ratelimit-remaining') === '0')) return reply({ error: 'busy' }, 429)
+  if (res.status === 401) return reply({ error: 'badkey' }, 503)
+  if (!res.ok) throw new Error('Unsplash answered ' + res.status)
+  const data = await res.json()
+  const result = {
+    more: page < Math.min(20, data.total_pages),
+    // deno-lint-ignore no-explicit-any
+    photos: data.results.filter((p: any) => p.urls.regular.startsWith('https://images.unsplash.com/')).map((p: any) => ({
+      id: p.id, src: p.urls.regular, thumb: p.urls.small, alt: p.alt_description || 'Photo',
+      by: p.user.name, user: p.user.username, use: p.links.download_location,
+    })),
+  }
+  if (searches.size > 300) searches.clear()
+  searches.set(id, { at: Date.now(), result })
+  return reply(result)
+}
+
+// Unsplash asks to be told when a photo is used, so its photographer gets counted.
+async function photoUsed(body: Body) {
+  const url = URL.parse(String(body.use ?? ''))
+  if (url?.origin !== 'https://api.unsplash.com' || !/^\/photos\/[\w-]+\/download$/.test(url.pathname)) return reply({ error: 'photo' }, 400)
+  const res = await unsplash(url, env('UNSPLASH_KEY').trim())
+  await res.body?.cancel()
+  return reply({ ok: res.ok })
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
   if (req.method !== 'POST') return reply({ error: 'method' }, 405)
@@ -108,6 +152,8 @@ Deno.serve(async (req) => {
     const token = req.headers.get('authorization')?.replace(/^Bearer /i, '') ?? ''
     const { data } = await db.auth.getUser(token)
     if (!data?.user) return reply({ error: 'signin' }, 401)
+    if (body.action === 'photos') return await photos(body)
+    if (body.action === 'photo-used') return await photoUsed(body)
     if (['friends', 'reset', 'remove'].includes(String(body.action))) return await admin(body, data.user.id)
     return reply({ error: 'action' }, 400)
   } catch (e) {

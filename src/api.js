@@ -70,12 +70,20 @@ export async function uploadPicture(userId, blob) {
   return { path, src: await show(path) }
 }
 
-// The database keeps a sticker's id or a picture's path, never the picture itself.
+// Only ever show photos that really come from Unsplash.
+export const fromUnsplash = (photo) => (photo?.src?.startsWith('https://images.unsplash.com/') ? photo.src : null)
+
+const referral = '?utm_source=someday_board&utm_medium=referral'
+export const unsplashHome = 'https://unsplash.com/' + referral
+export const photographer = (photo) => `https://unsplash.com/@${encodeURIComponent(photo.user)}${referral}`
+
+// The database keeps a sticker's id, a picture's path or an Unsplash address, never the picture itself.
 const pack = (list) => list.map(({ src, ...rest }) => rest)
 const unpack = (list) =>
   Promise.all(list.map(async (x) => {
     if (x.type === 'text') return x
     if (x.sticker) return { ...x, src: stickerById[x.sticker]?.src }
+    if (x.photo) return { ...x, src: fromUnsplash(x.photo) }
     return { ...x, src: await show(x.path).catch(() => null) }
   }))
 

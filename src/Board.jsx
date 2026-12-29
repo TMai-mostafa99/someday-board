@@ -6,7 +6,7 @@ import GoalDialog, { Swatches } from './GoalDialog.jsx'
 import Panel from './Panel.jsx'
 import { confetti } from './confetti.js'
 import { loadImage, readUpload } from './images.js'
-import { saveBoard, uploadPicture } from './api.js'
+import { ask, saveBoard, uploadPicture } from './api.js'
 import { useAutosave, useItems } from './store.js'
 
 Konva.dragDistance = 5 // a small wobble still counts as a click
@@ -88,14 +88,18 @@ export default function Board({ me, saved, onLeave, onAdmin }) {
   })
 
   const place = async (pic, at) => {
-    const img = await loadImage(pic.src)
+    const img = await loadImage(pic.src).catch(() => null)
+    if (!img) return setMessage('That picture didn’t load. Check your internet and try again.')
+    setMessage('')
+    const { use, ...photo } = pic.photo ?? {}
+    if (use) ask('photo-used', { use }).catch(() => {}) // only a courtesy count for the photographer
     const ratio = img.naturalWidth / img.naturalHeight || 1
     const big = pic.shape === 'photo' ? 380 : 240
     const w = ratio >= 1 ? big : big * ratio
     const jitter = () => (Math.random() - 0.5) * 160
     const item = {
       id: uid(), type: 'image', src: pic.src, name: pic.name, shape: pic.shape,
-      ...(pic.path ? { path: pic.path } : { sticker: pic.id }),
+      ...(pic.path ? { path: pic.path } : pic.photo ? { photo } : { sticker: pic.id }),
       x: at?.x ?? W / 2 + jitter(), y: at?.y ?? H / 2 + jitter(), w, h: w / ratio,
       rotation: Math.round((Math.random() - 0.5) * 10), color: '#ffffff', border: 10, title: '', note: '', done: false,
     }
@@ -133,8 +137,8 @@ export default function Board({ me, saved, onLeave, onAdmin }) {
     const at = { x: Math.min(W, Math.max(0, (e.clientX - box.left) / scale)), y: Math.min(H, Math.max(0, (e.clientY - box.top) / scale)) }
     if (e.dataTransfer.files.length) return upload(e.dataTransfer.files, at)
     try {
-      const { source, id } = JSON.parse(e.dataTransfer.getData('application/x-someday'))
-      place(Panel.find(source, id, uploads), at)
+      const dragged = JSON.parse(e.dataTransfer.getData('application/x-someday'))
+      place(Panel.find(dragged, uploads), at)
     } catch { /* something else was dropped */ }
   }
 

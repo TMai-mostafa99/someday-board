@@ -5,6 +5,7 @@ const cache = new Map()
 export function loadImage(src) {
   if (!cache.has(src)) {
     const img = new Image()
+    if (src?.startsWith('https:')) img.crossOrigin = 'anonymous' // keeps the board downloadable
     img.src = src
     cache.set(src, img.decode().then(() => img))
   }
