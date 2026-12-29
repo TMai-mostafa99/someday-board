@@ -1,6 +1,8 @@
 // The built-in sticker pack. Each drawing lives in a 100 x 100 box.
 // White borders are not drawn here: the board adds them so they can be customized.
 
+import { vibes } from './vibes.js'
+
 const art = {
   suitcase: ['Suitcase', 'travel', `<path d="M37 28V15h26v13" fill="none" stroke="#72243e" stroke-width="6" stroke-linejoin="round"/><rect x="14" y="27" width="72" height="58" rx="9" fill="#ed93b1"/><path d="M29 27v58M71 27v58" stroke="#d4537e" stroke-width="6"/><circle cx="50" cy="48" r="10" fill="#fac775"/><path d="M42 74l8-12 8 12z" fill="#fff"/><path d="M24 85v6M76 85v6" stroke="#72243e" stroke-width="7" stroke-linecap="round"/>`],
   plane: ['Plane', 'travel', `<path d="M10 52l28 1 18 30h11l-9-30h21l9 11h8l-5-15 5-15h-8l-9 11H58l9-30H56L38 45l-28 1q-6 3 0 6z" fill="#378add"/><path d="M12 49h76" stroke="#b5d4f4" stroke-width="3" stroke-dasharray="4 6"/>`],
@@ -22,7 +24,7 @@ const art = {
   rainbow: ['Rainbow', 'fun', `<g fill="none" stroke-width="9"><path d="M13 72a37 37 0 0174 0" stroke="#d4537e"/><path d="M22 72a28 28 0 0156 0" stroke="#fac775"/><path d="M31 72a19 19 0 0138 0" stroke="#5dcaa5"/></g><g fill="#e6f1fb"><circle cx="15" cy="74" r="10"/><circle cx="29" cy="75" r="11"/><circle cx="71" cy="75" r="11"/><circle cx="85" cy="74" r="10"/></g>`],
 }
 
-export const stickers = Object.entries(art).map(([id, [name, theme, body]]) => ({
+export const stickers = Object.entries({ ...art, ...vibes }).map(([id, [name, theme, body]]) => ({
   id,
   name,
   theme,
