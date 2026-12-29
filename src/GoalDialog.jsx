@@ -16,7 +16,7 @@ export function Swatches({ colors, value, onPick, label }) {
   )
 }
 
-export default function GoalDialog({ item, onChange, onDone, onDelete, onMove, onClose }) {
+export default function GoalDialog({ item, onChange, onDone, onDelete, onMove, onClose, onCut, cutting, busy }) {
   const ref = useRef(null)
   useEffect(() => {
     const d = ref.current
@@ -38,6 +38,12 @@ export default function GoalDialog({ item, onChange, onDone, onDelete, onMove, o
           <img src={item.src} alt={item.name} className={photo ? '' : 'cut'}
             style={photo ? { border: `${item.border * 0.6}px solid ${item.color}` } : { '--c': item.border ? item.color : 'transparent' }} />
         </div>
+        {(photo || item.whole) && (
+          <div className="scissors">
+            <button type="button" disabled={busy} onClick={onCut}>{item.whole ? 'Put the background back' : 'Cut out'}</button>
+            <span role="status">{cutting?.text}</span>
+          </div>
+        )}
         {item.photo && <p className="credit">Photo by <a href={photographer(item.photo)} target="_blank" rel="noreferrer">{item.photo.by}</a> on <a href={unsplashHome} target="_blank" rel="noreferrer">Unsplash</a></p>}
         <label className="field"><span>Goal</span>
           <input value={item.title} maxLength={80} placeholder="Buy our first home" onChange={(e) => onChange({ title: e.target.value }, 'title')} />

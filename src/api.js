@@ -62,6 +62,9 @@ function show(path) {
   return shown.get(path)
 }
 
+// A cut-out remembers the picture it came from, so the background can come back.
+export const wholePicture = async (item) => (item.whole.path ? show(item.whole.path) : fromUnsplash(item.photo))
+
 export async function uploadPicture(userId, blob) {
   const path = `${userId}/${crypto.randomUUID()}.${blob.type.split('/')[1]}`
   const { error } = await pictures.upload(path, blob, { contentType: blob.type })
@@ -83,7 +86,7 @@ const unpack = (list) =>
   Promise.all(list.map(async (x) => {
     if (x.type === 'text') return x
     if (x.sticker) return { ...x, src: stickerById[x.sticker]?.src }
-    if (x.photo) return { ...x, src: fromUnsplash(x.photo) }
+    if (x.photo && !x.path) return { ...x, src: fromUnsplash(x.photo) }
     return { ...x, src: await show(x.path).catch(() => null) }
   }))
 
@@ -103,7 +106,7 @@ export async function saveBoard(userId, { items, uploads }) {
 // Deletes pictures no longer used anywhere. Skips the last day so undo and other open tabs stay safe.
 async function tidy(userId, used) {
   const { data } = await pictures.list(userId, { limit: 1000 })
-  const keep = new Set(used.map((x) => x.path))
+  const keep = new Set(used.flatMap((x) => [x.path, x.whole?.path]))
   const old = (data ?? []).filter((f) => Date.parse(f.created_at) < Date.now() - 86400_000).map((f) => `${userId}/${f.name}`)
   const unused = old.filter((p) => !keep.has(p))
   if (unused.length) await pictures.remove(unused)

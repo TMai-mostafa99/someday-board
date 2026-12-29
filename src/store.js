@@ -49,7 +49,14 @@ export function useAutosave(value, save, uploading) {
     return () => removeEventListener('beforeunload', warn)
   }, [status, uploading])
 
-  return { status, flush }
+  // The Save button writes even when nothing changed, so pressing it always does something.
+  const saveNow = () => {
+    stored.current = null
+    setStatus((s) => (s === 'stuck' ? s : 'saving'))
+    return flush()
+  }
+
+  return { status, flush, saveNow }
 }
 
 // Items with undo. Edits that share a key (typing, sliding) collapse into one undo step.

@@ -108,6 +108,9 @@ button.wide { width: 100%; }
 .shot { background: #ebe6de; border-radius: 12px; height: 168px; display: grid; place-items: center; }
 .shot img { max-width: 300px; max-height: 142px; }
 .shot .cut { filter: drop-shadow(3px 0 0 var(--c)) drop-shadow(-3px 0 0 var(--c)) drop-shadow(0 3px 0 var(--c)) drop-shadow(0 -3px 0 var(--c)); }
+.scissors { display: flex; align-items: center; gap: 12px; }
+.scissors button { flex: none; }
+.scissors span { font-size: 14px; color: var(--soft); }
 .edge { display: grid; gap: 8px; font-weight: 500; }
 .edge label:not(.swatch) { display: flex; align-items: center; gap: 12px; }
 .edge input[type=range] { flex: 1; accent-color: var(--berry); }

@@ -95,7 +95,12 @@ export async function cutOut(src) {
     if (p < w * (h - 1)) visit(p + w)
   }
   f.putImageData(pixels, 0, 0)
+  return (await trim(full, data)).blob
+}
 
+// Crops away the empty space around a cut-out and says which part was kept.
+async function trim(full, data) {
+  const { width: w, height: h } = full
   let [left, top, right, bottom] = [w, h, -1, -1]
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
@@ -107,5 +112,78 @@ export async function cutOut(src) {
   if (right - left < 40 || bottom - top < 40) throw new Error('empty drawing')
   const out = canvas(right - left + 1, bottom - top + 1)
   out.getContext('2d').drawImage(full, -left, -top)
-  return new Promise((ok) => out.toBlob(ok, 'image/webp', 0.92))
+  const blob = await new Promise((ok) => out.toBlob(ok, 'image/webp', 0.92))
+  return { blob, left: left / w, top: top / h, width: out.width / w, height: out.height / h }
+}
+
+// Fills see-through gaps inside the subject and drops stray specks around it.
+function mend(data, w, h) {
+  const alpha = (p) => data[p * 4 + 3]
+  const seen = new Uint8Array(w * h)
+  const spread = (start, joins) => {
+    const area = []
+    const visit = (p) => { if (!seen[p] && joins(p)) { seen[p] = 1; area.push(p) } }
+    start.forEach(visit)
+    for (let i = 0; i < area.length; i++) {
+      const p = area[i]
+      if (p % w) visit(p - 1)
+      if (p % w < w - 1) visit(p + 1)
+      if (p >= w) visit(p - w)
+      if (p < w * (h - 1)) visit(p + w)
+    }
+    return area
+  }
+  const edge = []
+  for (let x = 0; x < w; x++) edge.push(x, (h - 1) * w + x)
+  for (let y = 0; y < h; y++) edge.push(y * w, y * w + w - 1)
+  spread(edge, (p) => alpha(p) < 128)
+  for (let p = 0; p < w * h; p++) if (!seen[p]) data[p * 4 + 3] = 255
+
+  seen.fill(0)
+  const parts = []
+  for (let p = 0; p < w * h; p++) if (!seen[p] && alpha(p) > 20) parts.push(spread([p], (q) => alpha(q) > 20))
+  const biggest = Math.max(0, ...parts.map((a) => a.length))
+  for (const part of parts) if (part.length < biggest * 0.03) for (const p of part) data[p * 4 + 3] = 0
+  return biggest
+}
+
+let scissors
+const waiting = new Map()
+let onLoading = () => {}
+function startScissors() {
+  scissors = new Worker(new URL('./scissors.js', import.meta.url), { type: 'module' })
+  scissors.onmessage = ({ data }) => {
+    if ('loading' in data) return onLoading(data.loading)
+    const { ok, no } = waiting.get(data.id)
+    waiting.delete(data.id)
+    data.failed ? no(new Error('scissors')) : ok(data)
+  }
+  scissors.onerror = () => {
+    waiting.forEach(({ no }) => no(new Error('scissors')))
+    waiting.clear()
+    scissors.terminate()
+    scissors = null
+  }
+}
+
+// Keeps only the subject of a photo. progress gets 0 to 1 while the scissors download, then null.
+export async function cutSubject(src, progress) {
+  const img = await loadImage(src)
+  const k = Math.min(1, 1200 / Math.max(img.naturalWidth, img.naturalHeight))
+  const full = canvas(img.naturalWidth * k, img.naturalHeight * k)
+  const f = full.getContext('2d', { willReadFrequently: true })
+  f.drawImage(img, 0, 0, full.width, full.height)
+  const pixels = f.getImageData(0, 0, full.width, full.height)
+  if (!scissors) startScissors()
+  onLoading = progress
+  const id = crypto.randomUUID()
+  const cut = await new Promise((ok, no) => {
+    waiting.set(id, { ok, no })
+    scissors.postMessage({ id, pixels: pixels.data, width: full.width, height: full.height })
+  })
+  // Drops the faint haze around the subject, which the border would otherwise follow.
+  for (let i = 3; i < cut.pixels.length; i += 4) pixels.data[i] = (cut.pixels[i] - 50) * (255 / 155)
+  if (mend(pixels.data, full.width, full.height) < full.width * full.height * 0.01) throw new Error('nothing found')
+  f.putImageData(pixels, 0, 0)
+  return trim(full, pixels.data)
 }

@@ -38,7 +38,7 @@ export function ImageItem({ item, fresh, onSelect, onOpen, onChange }) {
   return (
     <Group
       id={item.id} x={item.x} y={item.y} rotation={item.rotation} draggable
-      onMouseDown={onSelect} onTouchStart={onSelect} onClick={onOpen} onTap={onOpen}
+      onMouseDown={onSelect} onTouchStart={onSelect} onDblClick={onOpen} onDblTap={onOpen}
       onMouseEnter={cursor('grab')} onMouseLeave={cursor('')}
       onDragStart={lift}
       onDragEnd={(e) => { settle(e); onChange({ x: e.target.x(), y: e.target.y() }) }}

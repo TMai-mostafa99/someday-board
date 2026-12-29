@@ -5,8 +5,8 @@ import { ImageItem, TextItem } from './Items.jsx'
 import GoalDialog, { Swatches } from './GoalDialog.jsx'
 import Panel from './Panel.jsx'
 import { confetti } from './confetti.js'
-import { loadImage, readUpload } from './images.js'
-import { ask, saveBoard, uploadPicture } from './api.js'
+import { cutSubject, loadImage, readUpload } from './images.js'
+import { ask, saveBoard, uploadPicture, wholePicture } from './api.js'
 import { useAutosave, useItems } from './store.js'
 
 Konva.dragDistance = 5 // a small wobble still counts as a click
@@ -31,6 +31,7 @@ export default function Board({ me, saved, onLeave, onAdmin }) {
   const [fresh, setFresh] = useState(null)
   const [message, setMessage] = useState('')
   const [uploading, setUploading] = useState(0)
+  const [cutting, setCutting] = useState(null) // { id, busy, text }
   const [scale, setScale] = useState(0)
   const area = useRef(null)
   const paper = useRef(null)
@@ -50,7 +51,7 @@ export default function Board({ me, saved, onLeave, onAdmin }) {
   }, [])
 
   const board = useMemo(() => ({ items, uploads }), [items, uploads])
-  const { status, flush } = useAutosave(board, useCallback((b) => saveBoard(me.id, b), [me.id]), uploading > 0)
+  const { status, flush, saveNow } = useAutosave(board, useCallback((b) => saveBoard(me.id, b), [me.id]), uploading > 0)
   const leave = async (go) => {
     if (((await flush()) && !uploading) || confirm('Your last changes aren’t saved yet. Leave anyway?')) go()
   }
@@ -75,6 +76,7 @@ export default function Board({ me, saved, onLeave, onAdmin }) {
 
   useEffect(() => {
     const onKey = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveNow(); return }
       if (open || editing || e.target.closest('input, textarea')) return
       const mod = e.ctrlKey || e.metaKey
       const key = e.key.toLowerCase()
@@ -177,6 +179,52 @@ export default function Board({ me, saved, onLeave, onAdmin }) {
     }
   }
 
+  // Swaps a picture for its cut-out, or back, without the subject moving on the board.
+  const swap = (id, next) => change((all) => all.map((i) => (i.id === id ? next(i) : i)))
+  const shifted = (i, dx, dy) => {
+    const a = (i.rotation * Math.PI) / 180
+    return { x: i.x + dx * Math.cos(a) - dy * Math.sin(a), y: i.y + dx * Math.sin(a) + dy * Math.cos(a) }
+  }
+
+  const cutOut = async ({ id, src }) => {
+    const say = (text) => setCutting({ id, busy: true, text })
+    say('Cutting out…')
+    let cut
+    try {
+      cut = await cutSubject(src, (p) => say(p === null ? 'Cutting out…' : `Getting the scissors, just this once… ${Math.round(p * 100)}%`))
+    } catch (e) {
+      return setCutting({ id, text: e.message === 'nothing found' ? 'I couldn’t find one clear thing to cut out. Try another picture.' : 'The cut-out didn’t work. Check your internet and try again.' })
+    }
+    setUploading((n) => n + 1)
+    try {
+      const pic = await uploadPicture(me.id, cut.blob)
+      await loadImage(pic.src)
+      swap(id, (i) => {
+        if (i.shape !== 'photo') return i
+        const dx = (cut.left + cut.width / 2 - 0.5) * i.w
+        const dy = (cut.top + cut.height / 2 - 0.5) * i.h
+        const whole = { w: i.w, h: i.h, dx, dy, ...(i.path && { path: i.path }) }
+        return { ...i, ...pic, ...shifted(i, dx, dy), w: i.w * cut.width, h: i.h * cut.height, shape: 'sticker', whole, cutWidth: i.w * cut.width }
+      })
+      setCutting(null)
+    } catch {
+      setCutting({ id, text: 'The cut-out couldn’t be saved. Check your internet and try again.' })
+    } finally {
+      setUploading((n) => n - 1)
+    }
+  }
+
+  const putBack = async (item) => {
+    const src = await wholePicture(item).catch(() => null)
+    if (!src) return setCutting({ id: item.id, text: 'The full picture didn’t load. Check your internet and try again.' })
+    setCutting(null)
+    swap(item.id, ({ whole, cutWidth, path, ...i }) => {
+      if (!whole) return i
+      const k = i.w / cutWidth // it may have been resized since
+      return { ...i, src, ...(whole.path && { path: whole.path }), ...shifted(i, -whole.dx * k, -whole.dy * k), w: whole.w * k, h: whole.h * k, shape: 'photo' }
+    })
+  }
+
   const move = (where) =>
     change((all) => {
       const rest = all.filter((i) => i.id !== opened.id)
@@ -196,6 +244,7 @@ export default function Board({ me, saved, onLeave, onAdmin }) {
         <h1>Someday Board</h1>
         <span className="count" role="status">{goals.length > 0 && `${achieved} of ${goals.length} achieved`}</span>
         <span className={`save ${status}`} role="status">{uploading > 0 ? 'Uploading…' : { saved: 'Saved', saving: 'Saving…', stuck: 'Not saved, retrying…' }[status]}</span>
+        <button onClick={saveNow} disabled={status === 'saving'}>Save</button>
         <button onClick={undo} disabled={!canUndo}>Undo</button>
         <button onClick={redo} disabled={!canRedo}>Redo</button>
         <button onClick={addText}>Add text</button>
@@ -249,6 +298,7 @@ export default function Board({ me, saved, onLeave, onAdmin }) {
       </main>
       {opened && (
         <GoalDialog item={opened} onClose={() => setOpen(null)} onDone={toggleDone} onDelete={() => remove(opened.id)} onMove={move}
+          onCut={() => (opened.whole ? putBack(opened) : cutOut(opened))} cutting={cutting?.id === opened.id ? cutting : null} busy={!!cutting?.busy}
           onChange={(p, field) => patch(opened.id, p, field + opened.id)} />
       )}
     </div>

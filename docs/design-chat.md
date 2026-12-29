@@ -10,7 +10,7 @@ Private details are left out because this repo will be public.
 | A Three.js vision board game | A 2D creation game, so Konva replaced Three.js |
 | Saved progress | Supabase accounts and autosave, one board per person |
 | Many images, or your own | Pexels search, uploads, a drawn sticker pack, and stickers made with Claude |
-| Drag an image, click it to add text or mark it done | Dragging moves it. A click opens the goal pop-up |
+| Drag an image, click it to add text or mark it done | Dragging moves it. A double-click opens the goal pop-up |
 | White border like a sticker, customizable | Photo border by default, with color and thickness, plus an optional cut-out |
 | Text and color on the board | Text can be typed directly on the board |
 | Download as a picture | PNG download |

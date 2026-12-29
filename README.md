@@ -10,7 +10,7 @@ Drag pictures and stickers onto your board, turn them into goals, and stamp them
 2. Accounts, saving and uploads with Supabase
 3. Photo search with Unsplash
 4. Create stickers with FLUX on Cloudflare
-5. Cut-out stickers
+5. Cut-out photos, made in the browser with the free [ormbg](https://huggingface.co/onnx-community/ormbg-ONNX) model (Apache 2.0)
 6. Publish to GitHub Pages
 
 ## Secrets
