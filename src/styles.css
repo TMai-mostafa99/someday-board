@@ -44,6 +44,7 @@ button.wide { width: 100%; }
 .choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
 .choices button { font-size: 18px; min-height: 52px; padding-inline: 26px; }
 .dodged { translate: 70px 46px; }
+.scatter { position: absolute; inset: 0; }
 .scatter > div { position: absolute; transition: translate .35s ease-out; }
 .scatter img { display: block; width: 100%; animation: float 6s ease-in-out infinite alternate;
   filter: drop-shadow(3px 0 0 #fff) drop-shadow(-3px 0 0 #fff) drop-shadow(0 3px 0 #fff) drop-shadow(0 -3px 0 #fff) drop-shadow(0 5px 7px rgb(75 21 40 / .22)); }
@@ -88,7 +89,7 @@ button.wide { width: 100%; }
 .area { position: relative; min-width: 0; padding: 22px; background: #ebe6de; }
 .fit { width: 100%; height: 100%; display: grid; place-items: center; }
 .paper { position: relative; box-shadow: 0 3px 18px rgb(75 21 40 / .16); }
-.empty { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; font: 28px var(--display); color: var(--soft); }
+.empty { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; padding: 16px; text-align: center; font: clamp(18px, 3vw, 28px) var(--display); color: var(--soft); }
 .write { position: absolute; margin: 0; padding: 0; border: 0; background: none; font-family: var(--display); line-height: 1.2; resize: none; overflow: hidden; white-space: pre; transform-origin: 0 0; outline: 2px dashed var(--berry); outline-offset: 6px; }
 .textbar { position: absolute; left: 50%; bottom: 30px; translate: -50%; display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: #fff; border-radius: 14px; box-shadow: 0 6px 24px rgb(75 21 40 / .22); white-space: nowrap; }
 .message { position: absolute; left: 50%; top: 12px; translate: -50%; background: var(--plum); color: #fff; padding: 10px 16px; border-radius: 10px; }
@@ -134,19 +135,6 @@ button.wide { width: 100%; }
 .sure p, .sure .field { flex: 1 1 240px; }
 .sure .primary, .sure .primary + button { align-self: end; }
 
-/* Narrow windows: the board on top, pictures underneath */
-@media (max-width: 820px) {
-  .app { grid-template: auto minmax(0, 1fr) minmax(0, 40dvh) / minmax(0, 1fr); }
-  .bar { padding: 8px 12px; gap: 6px; }
-  .bar h1 { font-size: 21px; }
-  .bar button { padding-inline: 11px; font-size: 14px; }
-  .area { padding: 10px; grid-row: 2; }
-  .panel { grid-row: 3; border-right: 0; border-top: 1px solid var(--line); }
-  .panel nav { justify-content: start; gap: 18px; }
-  .grid { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
-  .textbar { flex-wrap: wrap; justify-content: center; bottom: 8px; width: calc(100% - 16px); }
-}
-
 /* Photo search */
 .find { display: flex; gap: 6px; }
 .find input { flex: 1; min-width: 0; min-height: 44px; padding: 8px 10px; border: 1.5px solid #a9a39b; border-radius: 10px; background: #fff; }
@@ -165,3 +153,51 @@ button.wide { width: 100%; }
 .wish { justify-self: end; max-width: 90%; padding: 8px 12px; border-radius: 12px; background: var(--blush); color: var(--plum); }
 .make textarea { width: 100%; padding: 8px 10px; border: 1.5px solid #a9a39b; border-radius: 10px; background: #fff; font: inherit; resize: vertical; }
 .panel h3 { margin: 4px 0 0; font-size: 15px; }
+
+/* Fingers instead of a mouse: there is no Delete key, so a tapped picture gets buttons */
+.fingers { display: none; }
+@media (pointer: coarse) {
+  .fingers { display: flex; }
+  .panel .themes button { min-height: 38px; }
+}
+
+/* Upright phones and narrow windows: the board on top, pictures underneath */
+@media (max-width: 820px) and (max-aspect-ratio: 5/4), (max-width: 560px) {
+  .app { grid-template: auto min(56.25vw + 74px, 50dvh) minmax(0, 1fr) / minmax(0, 1fr); }
+  .bar { padding: 8px 10px; gap: 6px; }
+  .bar h1 { flex: 1 0 50%; font-size: 21px; }
+  .bar .link, .bar .admin { order: 1; min-height: 36px; padding-block: 2px; }
+  .bar .admin { padding-inline: 10px; }
+  .bar .count { order: 2; flex: 1 1 50%; margin: 0; font-size: 14px; }
+  .bar .save { order: 3; flex: 0 0 44%; margin: 0; text-align: right; }
+  .bar button { font-size: 14px; }
+  .bar button:not(.link, .admin) { order: 4; flex: 1 0 auto; min-height: 42px; padding-inline: 5px; }
+  .area { padding: 10px; grid-row: 2; }
+  .fit { place-items: start center; }
+  .panel { grid-row: 3; border-right: 0; border-top: 1px solid var(--line); padding-top: 0; }
+  .panel nav { position: sticky; top: 0; z-index: 1; flex: none; justify-content: space-around; background: #fff; }
+  .panel nav button { font-size: 15px; padding-inline: 10px; }
+  .themes { flex: none; flex-wrap: nowrap; overflow-x: auto; margin-inline: -14px; padding: 3px 14px; scrollbar-width: none; }
+  .themes button { flex: none; }
+  .grid { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
+  .textbar { bottom: 6px; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 6px; width: max-content; max-width: calc(100% - 12px); }
+  .textbar button:not(.swatch) { padding-inline: 8px; font-size: 14px; }
+  .textbar .swatches { flex-wrap: nowrap; gap: 5px; }
+  .textbar .swatch { width: 22px; height: 22px; flex: none; }
+}
+
+/* Sideways phones: everything slimmer so the board keeps its size */
+@media (max-height: 500px) and (min-width: 561px) {
+  .app { grid-template-columns: 224px minmax(0, 1fr); }
+  .bar { flex-wrap: nowrap; padding: 4px 10px; gap: 5px; white-space: nowrap; }
+  .bar h1 { font-size: 17px; }
+  .bar .count, .bar .save { font-size: 13px; margin-right: 2px; }
+  .bar button { font-size: 13px; padding: 4px 8px; min-height: 38px; }
+  .area { padding: 8px; }
+  .panel { padding: 0 10px 10px; gap: 10px; overflow-x: hidden; }
+  .panel nav { position: sticky; top: 0; z-index: 1; flex: none; background: #fff; }
+  .panel nav button { font-size: 13px; }
+  .themes { flex: none; flex-wrap: nowrap; overflow-x: auto; margin-inline: -10px; padding: 3px 10px; scrollbar-width: none; }
+  .themes button { flex: none; }
+  .textbar { bottom: 10px; padding: 5px 10px; }
+}

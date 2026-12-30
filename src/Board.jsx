@@ -13,8 +13,12 @@ Konva.dragDistance = 5 // a small wobble still counts as a click
 
 const W = 1600
 const H = 900
+const touch = matchMedia('(pointer: coarse)').matches
 const uid = () => crypto.randomUUID()
 const textColors = [['Plum', '#4b1528'], ['Berry', '#993556'], ['Orange', '#d85a30'], ['Green', '#0f6e56'], ['Blue', '#185fa5'], ['Black', '#2c2c2c']]
+
+// Phones zoom the whole page into any box with letters under 16px, so small text is typed at 16 and shrunk.
+const typing = (size) => (size < 16 ? { fontSize: 16, scale: `${size / 16}` } : { fontSize: size })
 
 export const starterItems = (name) => {
   const now = new Date()
@@ -236,6 +240,8 @@ export default function Board({ me, saved, onLeave, onAdmin }) {
     Object.assign(document.createElement('a'), { href: url, download: 'someday-board.png' }).click()
   }
 
+  // Touching the canvas doesn’t move focus the way a mouse click does, so finish any typing first.
+  const touched = (e) => { document.activeElement?.blur(); clear(e) }
   const clear = (e) => (e.target === e.target.getStage() || e.target.name() === 'paper') && setSelected(null)
 
   return (
@@ -249,7 +255,7 @@ export default function Board({ me, saved, onLeave, onAdmin }) {
         <button onClick={redo} disabled={!canRedo}>Redo</button>
         <button onClick={addText}>Add text</button>
         <button className="primary" onClick={download}>Download</button>
-        {me.is_admin && <button onClick={() => leave(onAdmin)}>Friends</button>}
+        {me.is_admin && <button className="admin" onClick={() => leave(onAdmin)}>Friends</button>}
         <button className="link" onClick={() => leave(onLeave)}>Sign out</button>
       </header>
       <Panel onMade={keepSticker} uploads={uploads} onUpload={upload} onAdd={place} onForget={(id) => setUploads((u) => u.filter((p) => p.id !== id))} />
@@ -257,7 +263,7 @@ export default function Board({ me, saved, onLeave, onAdmin }) {
         <div className="fit" ref={area}>
           {scale > 0 && (
             <div className="paper" ref={paper} style={{ width: W * scale, height: H * scale }}>
-              <Stage width={W * scale} height={H * scale} scale={{ x: scale, y: scale }} onMouseDown={clear} onTouchStart={clear}>
+              <Stage width={W * scale} height={H * scale} scale={{ x: scale, y: scale }} onMouseDown={clear} onTouchStart={touched}>
                 <Layer ref={layer}>
                   <Rect name="paper" width={W} height={H} fill="#f7f5f1" />
                   {items.map((item) => {
@@ -270,16 +276,16 @@ export default function Board({ me, saved, onLeave, onAdmin }) {
                 </Layer>
                 <Layer>
                   <Transformer ref={handles} keepRatio flipEnabled={false} enabledAnchors={['top-left', 'top-right', 'bottom-left', 'bottom-right']}
-                    rotationSnaps={[0, 90, 180, 270]} rotateAnchorOffset={26} anchorSize={13} anchorCornerRadius={7} padding={4}
+                    rotationSnaps={[0, 90, 180, 270]} rotateAnchorOffset={26} anchorSize={13} anchorCornerRadius={7} padding={touch ? 9 : 4}
                     borderStroke="#993556" borderDash={[5, 4]} anchorStroke="#993556" anchorFill="#fff"
                     boundBoxFunc={(old, next) => (next.width < 24 || next.height < 16 ? old : next)} />
                 </Layer>
               </Stage>
-              {items.length === 0 && <p className="empty">Drag something here that you want to come true.</p>}
+              {items.length === 0 && <p className="empty">{touch ? 'Tap' : 'Drag'} something {touch ? '' : 'here '}that you want to come true.</p>}
               {written && (
                 <textarea className="write" autoFocus aria-label="Text on your board" placeholder="Type here" value={written.text}
                   rows={written.text.split('\n').length} cols={Math.max(10, ...written.text.split('\n').map((l) => l.length + 1))}
-                  style={{ left: written.x * scale, top: written.y * scale, fontSize: written.size * scale, color: written.color, rotate: `${written.rotation}deg` }}
+                  style={{ left: written.x * scale, top: written.y * scale, ...typing(written.size * scale), color: written.color, rotate: `${written.rotation}deg` }}
                   onChange={(e) => patch(written.id, { text: e.target.value }, 'text' + written.id)}
                   onKeyDown={(e) => e.key === 'Escape' && e.currentTarget.blur()}
                   onBlur={finishText} />
@@ -291,6 +297,12 @@ export default function Board({ me, saved, onLeave, onAdmin }) {
           <div className="textbar">
             <button onClick={() => setEditing(active.id)}>Edit text</button>
             <Swatches label="Text color" colors={textColors} value={active.color} onPick={(color) => patch(active.id, { color }, 'color' + active.id)} />
+            <button onClick={() => remove(active.id)}>Delete</button>
+          </div>
+        )}
+        {active?.type === 'image' && (
+          <div className="textbar fingers">
+            <button onClick={() => setOpen(active.id)}>{active.title ? 'Open goal' : 'Add goal'}</button>
             <button onClick={() => remove(active.id)}>Delete</button>
           </div>
         )}

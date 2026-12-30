@@ -21,7 +21,8 @@ export default function GoalDialog({ item, onChange, onDone, onDelete, onMove, o
   useEffect(() => {
     const d = ref.current
     d.showModal()
-    d.querySelector('.field input').focus()
+    // On a phone this would throw the keyboard over the whole pop-up.
+    if (!matchMedia('(pointer: coarse)').matches) d.querySelector('.field input').focus()
     return () => d.close()
   }, [])
   const photo = item.shape === 'photo'
